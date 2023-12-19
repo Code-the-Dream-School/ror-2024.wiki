@@ -93,8 +93,11 @@ We don’t get to that in this class, unfortunately, but you may elect to do thi
 ## Exception Handling
 
 Stop the server. Now we want to edit customers_controller.rb again. Add this line near the top of the file, right after the “class” line, but before the “before_action” line:
+
 `rescue_from ActiveRecord::RecordNotFound, with: :catch_not_found`
+
 And, add this method to the bottom of the file, right before the end that ends the class:
+
 ```
 def catch_not_found(e)
       Rails.logger.debug(""We had a not found exception."")
@@ -102,29 +105,42 @@ def catch_not_found(e)
       redirect_to customers_path
 end
 ```
+
 ### Explaining This Code
+
 The rescue_from statement says that if an exception of the specified type occurs, call the catch_not_found method.
 The Rails.logger.debug statement writes an entry to the Rails log. You will see it in the console, and it is also written to the log/development.log file.
 The flash.alert statement takes the message from the exception and stores it in the flash object so that it can be displayed to the user.
 The redirect_to statement puts up the index page again, so that the user does not see that other error page.
+
 ### Trying the Code Again
+
 Now save the controller file, restart the server, and go to the /customers/567 URL again. You will see that the index page is shown, instead of the error. You will see that the “we had a not found exception” line is in the server log when you look at the console. BUT the user does not see the error message. We need to do more to make that work.
+
 ### Modifying the Layout
+
 Edit the app/views/layouts/application.html.erb file. Add these lines, just below the <body> tag:
+
 ```
 <% if flash[:alert].present? %>
     <p class=""my_alert""><%= flash[:alert] %></p>
 <% end %>
 ```
+
 ### CSS Files for Rails are in the app/assets/stylesheets Folder
+
 Open app/assets/stylesheets/application.css. Add this CSS style rule at the bottom:
+
 ```
 .my_alert {
   color: red;
 }
 ```
+
 This corresponds to the my_alert class that was used in the application.html.erb file. We want alerts to show in red. (You can try adding other styling if you want this application to look cool, but let’s make this work first.)
+
 ### Now Try /customers/567 Again
+
 You will see that you are once again directed to the index page, but at the top, in red, there will be an error message:
 Couldn’t find Customer with ‘id’=567
 This is a much more user friendly message than before."
@@ -133,9 +149,12 @@ This is a much more user friendly message than before."
 
 So far, we have talked about byebug, exception handling, logging, layouts, flash messages, and styles. Validation is next. Try this: Create several customers with blank first names or last names or phone numbers with letters in them or with email addresses that don’t have an @ sign. You will see that it just creates these nonsense entries. We wouldn’t want this in a production application. We want the entries to be validated so that they make sense.
 We will use a gem called email-validator. Add this line to your Gemfile, above the development, test group:
+
 `gem 'email_validator'`
+
 Then run bundle install so that you pick up this gem.
 Next, edit app/models/customer.rb. It should be changed to look like this:
+
 ```
 class Customer < ApplicationRecord
  validates :first_name, presence: true, format: { with: /\A[a-z\-' ]+\z/i }
@@ -150,15 +169,20 @@ class Customer < ApplicationRecord
  end
 end
 ```
+
 ### Explaining the Code
+
 We have added validators, as described here: https://guides.rubyonrails.org/active_record_validations.html . The presence validator means that the entry can’t be blank. The numericality validator for the phone means that only digits are accepted. The length validator for the phone means that it must be 10 digits. (Note that this would not work for other countries, as they have numbers of different lengths.) For the email, we are using the email_validator gem. We are also using a regular expression to validate the format of the first and last name. We won’t explain regular expressions now, but they are good to learn. In this case, the expression provides a pattern that the first and last names must match.
 Note: Validators do not correct entries that are already in the database. It only prevents new ones or updated ones from being incorrect.
 The full_name method is not a validator. We’ll use that for something else.
+
 ### Trying the New Validators
+
 Restart the server with the new code, and try to create a customer record with everything blank. You will see this message:
 ![](https://learn.codethedream.org/wp-content/uploads/2023/02/Screenshot-2023-02-27-at-10.19.18-AM.png)
 
 ### How These Messages Come Up
+
 When the save is attempted for the new customer object, the validators run. If any of the validations fail, the record is not written to the database. Instead, error information, including messages, is stored in the customer object, so that they can be reported to the user. Suppose the object to be saved is @customer. Then @customer.errors.full_messages contains an array of messages about the failures.
 Now look at app/views/customers/_form.html.erb . You will see a block at the start that starts if customer.errors.any? . This is the block that displays the error messages.
 This error handling is provided because we generated the scaffold for customers. You will need to know how to code error handling within your controller, which is the subject of the next section."
@@ -167,23 +191,31 @@ This error handling is provided because we generated the scaffold for customers.
 
 Edit app/controllers/customers_controller.rb. You will see a create and an update method. We won’t explain their current contents right now, because we are going to change them. Comment all the lines out between the def and the end for the create method. Do the same for the update method.
 Now in the create method, put these lines:
+
 ```
 @customer = Customer.new(customer_params)
 @customer.save
 flash.notice = ""The customer record was created successfully.""
 redirect_to @customer
 ```
+
 In the update method, put these lines:
+
 ```
 @customer.update(customer_params)
 flash.notice = ""The customer record was updated successfully.""
 redirect_to @customer
 ```
+
 These will make the functions work, but without error processing. Now, if you try to create a customer with blank fields, it will not give error messages. It won’t actually create the record, but it will tell you that it succeeded. (By the way, the flash.notice is displayed by the line at the top of app/views/customers/index.html.erb , where it puts out the notice.)
+
 ### Checking for Errors and Handling Them
+
 We need to get our error messages back. Basically, if @customer.save succeeds, it will return the @customer object, updated with the newly created id. If it fails, typically because validation fails, it returns nil — and then we have to handle the error. The same is true of the update function. So change those methods as follows.
+
 ### The create Method With Error Handling
-    ```
+
+```
 @customer = Customer.new(customer_params)
     if @customer.save
       flash.notice = ""The customer record was created successfully.""
@@ -192,7 +224,9 @@ We need to get our error messages back. Basically, if @customer.save succeeds, 
       render :new, status: :unprocessable_entity
     end
 ```
+
 ### The update Method With Error Handling
+
 ```
     if @customer.update(customer_params)
       flash.notice = ""The customer record was updated successfully.""
@@ -201,9 +235,13 @@ We need to get our error messages back. Basically, if @customer.save succeeds, 
       render :edit, status: :unprocessable_entity
     end
 ```
+
 If @customer.save or @customer.update return non-nil values, that means they succeeded, and we can redirect back to the show page with a success message. If they return nil, we have the else processing. In that, we render the page again (put the previous screen back up), but pass the status of unprocessable_entry, and Rails, because that status is set, displays the error that occured.
+
 ### Additional Methods in the Customer Model Class
+
 We added a full_name method to the Customer model class. Additional methods in model classes can be convenient. This will show how. Edit app/views/customers/_customer.html.erb . Replace this:
+
 ```
   <p>
     <strong>First name:</strong>
@@ -215,12 +253,16 @@ We added a full_name method to the Customer model class. Additional methods in 
     <%= customer.last_name %>
   </p>
 ```
+
 with this:
+
 ```
   <p>
     <strong>Full name:</strong>
     <%= customer.full_name %>
   </p>
 ```
+
 Here we add the full_name method we added to the Customer model class. Now go to the /customers url and you will see the difference.
-(Time to save your work to github!)"
+
+(Time to save your work to github!)
